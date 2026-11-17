@@ -245,11 +245,19 @@ public class ConsoleUI {
             System.out.println(EscapeSequences.RESET_BG_COLOR);
         }
 
-        System.out.println("   a  b  c  d  e  f  g  h");
+        String columnPadding = "\u2003 ";
+        System.out.println("\u200A\u200A   a"
+                + columnPadding + "b"
+                + columnPadding + "c"
+                + columnPadding + "d"
+                + columnPadding + "e"
+                + columnPadding + "f"
+                + columnPadding + "g"
+                + columnPadding + "h");
     }
 
     private static void printSquare(ChessPiece piece, int row, int col) {
-        boolean lightSquare = (row + col) % 2 == 0;
+        boolean lightSquare = (row + col) % 2 == 1;
 
         String background = lightSquare
                 ? EscapeSequences.SET_BG_COLOR_LIGHT_GREY
