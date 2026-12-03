@@ -24,6 +24,7 @@ import service.*;
 import utils.GameParticipants;
 import websocket.commands.ConnectCommand;
 import websocket.commands.UserGameCommand;
+import websocket.messages.ErrorMessage;
 import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
@@ -123,14 +124,16 @@ public class Server {
     }
 
     private void wsExceptionHandler(Exception e, WsMessageContext ctx) {
+        var errorType = ServerMessage.ServerMessageType.ERROR;
         switch (e) {
-            case IllegalArgumentException _, JsonSyntaxException _ -> ctx.send("Error: bad request");
+            case IllegalArgumentException _, JsonSyntaxException _ ->
+                    ctx.send(new ErrorMessage(errorType, "Error: Bad request"));
 
-            case AlreadyTakenException _ -> ctx.send("Error: already taken");
+            case AlreadyTakenException _ -> ctx.send(new ErrorMessage(errorType, "Error: already taken"));
 
-            case UnauthorizedException _ -> ctx.send("Error: unauthorized");
+            case UnauthorizedException _ -> ctx.send(new ErrorMessage(errorType, "Error: unauthorized"));
 
-            default -> ctx.send("Error: " + e.getMessage());
+            default -> ctx.send(new ErrorMessage(errorType, "Error: " + e.getMessage()));
         }
     }
 
