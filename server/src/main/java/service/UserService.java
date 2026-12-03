@@ -90,4 +90,14 @@ public class UserService {
 
         return BCrypt.checkpw(providedPassword, hashedPassword);
     }
+
+    public Auth getUser(String authToken) throws UnauthorizedException, DataAccessException {
+        Auth user = authDAO.get(authToken);
+
+        if (user == null) {
+            throw new UnauthorizedException("Wrong authentification token");
+        }
+
+        return user;
+    }
 }
