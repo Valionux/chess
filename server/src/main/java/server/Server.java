@@ -1,5 +1,6 @@
 package server;
 
+import chess.ChessGame;
 import com.google.gson.JsonSyntaxException;
 import dataaccess.*;
 import dataaccess.sql.SQLAuthDAO;
@@ -11,14 +12,25 @@ import exceptions.UnauthorizedException;
 import io.javalin.*;
 import io.javalin.http.Context;
 import io.javalin.json.JavalinGson;
+import io.javalin.websocket.WsContext;
+import io.javalin.websocket.WsMessageContext;
+import model.Game;
 import org.jetbrains.annotations.NotNull;
 import request.CreateGameRequest;
 import request.JoinGameRequest;
 import request.LoginRequest;
 import request.RegisterRequest;
 import service.*;
+import utils.GameParticipants;
+import websocket.commands.ConnectCommand;
+import websocket.commands.UserGameCommand;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
+import websocket.messages.ServerMessage;
 
+import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class Server {
 
@@ -27,6 +39,9 @@ public class Server {
     private final ClearService clearService;
     private final UserService userService;
     private final GameService gameService;
+
+    private final Map<String, WsContext> wsClients = new ConcurrentHashMap<>();
+    private final Map<Integer, GameParticipants> gameParticipants = new ConcurrentHashMap<>();
 
     public Server() {
         javalin = Javalin.create(config -> {
@@ -64,6 +79,28 @@ public class Server {
         javalin.post("/game", this::createGame);
 
         javalin.put("/game", this::joinGame);
+
+        javalin.ws("/ws", ws -> {
+                    ws.onConnect(WsContext::enableAutomaticPings);
+                    ws.onMessage(ctx ->
+                    {
+                        try {
+                            var command = ctx.messageAsClass(UserGameCommand.class);
+                            var type = command.getCommandType();
+
+                            switch (type) {
+                                case CONNECT -> connect(ctx);
+                                case MAKE_MOVE -> makeMove(ctx);
+                                case LEAVE -> leave(ctx);
+                                case RESIGN -> resign(ctx);
+                            }
+                        } catch (Exception e) {
+                            wsExceptionHandler(e, ctx);
+                        }
+                    });
+                    ws.onClose(_ -> System.out.println("WebSocket closed"));
+                })
+                .start(8080);
     }
 
     public int run(int desiredPort) {
@@ -82,6 +119,18 @@ public class Server {
             case AlreadyTakenException _ -> c.status(403).json(Map.of("message", "Error: already taken"));
             case UnauthorizedException _ -> c.status(401).json(Map.of("message", "Error: unauthorized"));
             default -> c.status(500).json(Map.of("message", "Error: " + e.getMessage()));
+        }
+    }
+
+    private void wsExceptionHandler(Exception e, WsMessageContext ctx) {
+        switch (e) {
+            case IllegalArgumentException _, JsonSyntaxException _ -> ctx.send("Error: bad request");
+
+            case AlreadyTakenException _ -> ctx.send("Error: already taken");
+
+            case UnauthorizedException _ -> ctx.send("Error: unauthorized");
+
+            default -> ctx.send("Error: " + e.getMessage());
         }
     }
 
@@ -130,5 +179,65 @@ public class Server {
         String authToken = c.header("Authorization");
         gameService.joinGame(authToken, c.bodyAsClass(JoinGameRequest.class));
         c.status(200);
+    }
+
+    private void resign(WsMessageContext ctx) {
+
+    }
+
+    private void leave(WsMessageContext ctx) {
+    }
+
+    private void makeMove(WsMessageContext ctx) {
+
+    }
+
+    private void connect(WsMessageContext ctx) throws UnauthorizedException, DataAccessException {
+        var command = ctx.messageAsClass(ConnectCommand.class);
+
+        String authToken = command.getAuthToken();
+        int gameId = command.getGameID();
+        Game game = gameService.getGame(authToken, gameId);
+        String username = userService.getUser(authToken).username();
+        ChessGame.TeamColor team = command.getTeam();
+
+        if (gameParticipants.get(gameId).isFinished()) {
+            return;
+        }
+
+        wsClients.put(username, ctx);
+
+        if (gameParticipants.containsKey(gameId)) {
+            gameParticipants.get(gameId).getPlayers().
+                    put(username, team);
+        } else {
+            var players = new HashMap<String, ChessGame.TeamColor>();
+            players.put(username, team);
+            gameParticipants.put(gameId,
+                    new GameParticipants(players));
+        }
+
+        LoadGameMessage gameMessage = new LoadGameMessage(
+                ServerMessage.ServerMessageType.LOAD_GAME,
+                game);
+
+        ctx.send(gameMessage);
+
+        NotificationMessage notification = new NotificationMessage(
+                ServerMessage.ServerMessageType.NOTIFICATION,
+                "User " +
+                        username +
+                        " has joined the game as " +
+                        (team == null ? "an observer" : team.name())
+        );
+
+        for (String user : gameParticipants.get(gameId).getPlayers().keySet()) {
+            if (!user.equals(username)) {
+                var client = wsClients.get(user);
+                if (client != null) {
+                    client.send(notification);
+                }
+            }
+        }
     }
 }
