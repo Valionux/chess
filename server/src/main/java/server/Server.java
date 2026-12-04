@@ -32,8 +32,8 @@ import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class Server {
@@ -44,7 +44,8 @@ public class Server {
     private final UserService userService;
     private final GameService gameService;
 
-    private final Map<String, WsContext> wsClients = new ConcurrentHashMap<>();
+    private final Map<String, Map<Integer, Set<WsContext>>> wsClients =
+            new ConcurrentHashMap<>();
     private final Map<Integer, GameParticipants> gameParticipants = new ConcurrentHashMap<>();
 
     public Server() {
@@ -85,32 +86,31 @@ public class Server {
         javalin.put("/game", this::joinGame);
 
         javalin.ws("/ws", ws -> {
-                    ws.onConnect(WsContext::enableAutomaticPings);
-                    ws.onMessage(ctx ->
-                    {
-                        try {
-                            var command = ctx.messageAsClass(UserGameCommand.class);
-                            var type = command.getCommandType();
-                            var gameID = command.getGameID();
+            ws.onConnect(WsContext::enableAutomaticPings);
+            ws.onMessage(ctx ->
+            {
+                try {
+                    var command = ctx.messageAsClass(UserGameCommand.class);
+                    var type = command.getCommandType();
 
-                            if (gameParticipants.get(gameID).isFinished()) {
-                                ctx.send(new ErrorMessage(ServerMessage.ServerMessageType.ERROR,
-                                        "Error: This game is already over, please join another game"));
-                            }
-
-                            switch (type) {
-                                case CONNECT -> connect(ctx);
-                                case MAKE_MOVE -> makeMove(ctx);
-                                case LEAVE -> leave(ctx);
-                                case RESIGN -> resign(ctx);
-                            }
-                        } catch (Exception e) {
-                            wsExceptionHandler(e, ctx);
-                        }
-                    });
-                    ws.onClose(_ -> System.out.println("WebSocket closed"));
-                })
-                .start(8080);
+                    switch (type) {
+                        case CONNECT -> connect(ctx);
+                        case MAKE_MOVE -> makeMove(ctx);
+                        case LEAVE -> leave(ctx);
+                        case RESIGN -> resign(ctx);
+                    }
+                } catch (Exception e) {
+                    wsExceptionHandler(e, ctx);
+                }
+            });
+            ws.onClose(ctx -> wsClients.entrySet().removeIf(userEntry -> {
+                userEntry.getValue().entrySet().removeIf(gameEntry -> {
+                    gameEntry.getValue().remove(ctx);
+                    return gameEntry.getValue().isEmpty();
+                });
+                return userEntry.getValue().isEmpty();
+            }));
+        });
     }
 
     public int run(int desiredPort) {
@@ -148,6 +148,8 @@ public class Server {
 
     private void clear(@NotNull Context c) throws DataAccessException {
         clearService.clearDB();
+
+        resetWebSocketState();
 
         c.status(200);
     }
@@ -199,22 +201,33 @@ public class Server {
         String authToken = command.getAuthToken();
         int gameID = command.getGameID();
 
-        gameParticipants.get(gameID).setFinished(true);
+        var participants = gameParticipants.get(gameID);
+
+        if (participants == null || participants.isFinished()) {
+            throw new IllegalArgumentException("Game is finished or unavailable");
+        }
 
         String username = userService.getUser(authToken).username();
+
+        if (participants.getPlayers().get(username) == null) {
+            return;
+        }
+
+        participants.setFinished(true);
 
         NotificationMessage notification = new NotificationMessage(
                 ServerMessage.ServerMessageType.NOTIFICATION,
                 username + " has resigned"
         );
 
-        var participants = gameParticipants.get(gameID);
-
         for (String user : participants.getPlayers().keySet()) {
-            var client = wsClients.get(user);
-
-            if (client != null) {
-                client.send(notification);
+            if (!wsClients.containsKey(user) || !wsClients.get(user).containsKey(gameID)) {
+                continue;
+            }
+            for (WsContext client : wsClients.get(user).get(gameID)) {
+                if (client != null) {
+                    client.send(notification);
+                }
             }
         }
     }
@@ -226,15 +239,23 @@ public class Server {
         int gameID = command.getGameID();
         ChessMove move = command.getMove();
 
-        gameService.makeMove(authToken, gameID, move);
+        var participants = gameParticipants.get(gameID);
 
-        Game newGame = gameService.getGame(authToken, gameID);
+        if (participants == null || participants.isFinished()) {
+            throw new IllegalArgumentException("Game is finished or unavailable");
+        }
 
         String username = userService.getUser(authToken).username();
+
         ChessGame.TeamColor team = gameParticipants.get(gameID).getPlayers().get(username);
         if (team == null) {
             throw new UnauthorizedException("the user is an observer");
         }
+
+        gameService.makeMove(authToken, gameID, move);
+
+        Game newGame = gameService.getGame(authToken, gameID);
+
         ChessGame.TeamColor oppTeam =
                 team == ChessGame.TeamColor.WHITE ? ChessGame.TeamColor.BLACK : ChessGame.TeamColor.WHITE;
 
@@ -258,38 +279,43 @@ public class Server {
                 ServerMessage.ServerMessageType.LOAD_GAME,
                 newGame);
 
-        var participants = gameParticipants.get(gameID);
-
         for (String user : participants.getPlayers().keySet()) {
-            var client = wsClients.get(user);
+            if (!wsClients.containsKey(user) || !wsClients.get(user).containsKey(gameID)) {
+                continue;
+            }
+            for (WsContext client : wsClients.get(user).get(gameID)) {
+                if (client != null) {
+                    client.send(gameMessage);
+                    if (!user.equals(username)) {
+                        client.send(notification);
+                    }
 
-            if (client != null) {
-                client.send(gameMessage);
-                if (!user.equals(username)) {
-                    client.send(notification);
-                }
-
-                if (check ||
-                        checkmate ||
-                        stalemate) {
-                    String oppPlayer = gameParticipants.get(gameID).getPlayers().entrySet().stream()
-                            .filter(entry -> entry.getValue() == oppTeam)
-                            .map(Map.Entry::getKey)
-                            .findFirst()
-                            .orElse(null);
-
-                    NotificationMessage specialNotification = new NotificationMessage(
-                            ServerMessage.ServerMessageType.NOTIFICATION,
-                            "User " +
-                                    oppPlayer +
-                                    " is in " +
-                                    (checkmate ? "checkmate." :
-                                            check ? "check." :
-                                                    "stalemate.")
-                    );
-                    client.send(specialNotification);
+                    sendSpecialNotification(client, check, checkmate, stalemate, gameID, oppTeam);
                 }
             }
+        }
+    }
+
+    private void sendSpecialNotification(WsContext client, boolean check, boolean checkmate, boolean stalemate, int gameID, ChessGame.TeamColor oppTeam) {
+        if (check ||
+                checkmate ||
+                stalemate) {
+            String oppPlayer = gameParticipants.get(gameID).getPlayers().entrySet().stream()
+                    .filter(entry -> entry.getValue() == oppTeam)
+                    .map(Map.Entry::getKey)
+                    .findFirst()
+                    .orElse(null);
+
+            NotificationMessage specialNotification = new NotificationMessage(
+                    ServerMessage.ServerMessageType.NOTIFICATION,
+                    "User " +
+                            oppPlayer +
+                            " is in " +
+                            (checkmate ? "checkmate." :
+                                    check ? "check." :
+                                            "stalemate.")
+            );
+            client.send(specialNotification);
         }
     }
 
@@ -302,13 +328,28 @@ public class Server {
         String username = userService.getUser(authToken).username();
         ChessGame.TeamColor team = command.getTeam();
 
-        wsClients.put(username, ctx);
+        if (wsClients.containsKey(username)) {
+            var user = wsClients.get(username);
+            if (user.containsKey(gameID)) {
+                user.get(gameID).add(ctx);
+            } else {
+                Set<WsContext> set = ConcurrentHashMap.newKeySet();
+                set.add(ctx);
+                user.put(gameID, set);
+            }
+        } else {
+            Map<Integer, Set<WsContext>> hash = new ConcurrentHashMap<>();
+            Set<WsContext> set = ConcurrentHashMap.newKeySet();
+            set.add(ctx);
+            hash.put(gameID, set);
+            wsClients.put(username, hash);
+        }
 
         if (gameParticipants.containsKey(gameID)) {
             gameParticipants.get(gameID).getPlayers().
                     put(username, team);
         } else {
-            var players = new HashMap<String, ChessGame.TeamColor>();
+            var players = new ConcurrentHashMap<String, ChessGame.TeamColor>();
             players.put(username, team);
             gameParticipants.put(gameID,
                     new GameParticipants(players));
@@ -330,9 +371,13 @@ public class Server {
 
         for (String user : gameParticipants.get(gameID).getPlayers().keySet()) {
             if (!user.equals(username)) {
-                var client = wsClients.get(user);
-                if (client != null) {
-                    client.send(notification);
+                if (!wsClients.containsKey(user) || !wsClients.get(user).containsKey(gameID)) {
+                    continue;
+                }
+                for (WsContext client : wsClients.get(user).get(gameID)) {
+                    if (client != null) {
+                        client.send(notification);
+                    }
                 }
             }
         }
@@ -353,7 +398,7 @@ public class Server {
 
         if (participants == null ||
                 !participants.getPlayers().containsKey(username)) {
-            throw new IllegalArgumentException("User is not in this game");
+            throw new IllegalArgumentException("User is not a player in this game");
         }
 
         ChessGame.TeamColor team =
@@ -363,7 +408,23 @@ public class Server {
             gameService.leaveGame(authToken, gameID, team);
         }
 
+        Set<WsContext> connections = wsClients
+                .getOrDefault(username, Map.of())
+                .getOrDefault(gameID, Set.of());
+
         participants.getPlayers().remove(username);
+
+        for (WsContext client : connections) {
+            client.closeSession();
+        }
+
+        Map<Integer, Set<WsContext>> userGames = wsClients.get(username);
+        if (userGames != null) {
+            userGames.remove(gameID);
+            if (userGames.isEmpty()) {
+                wsClients.remove(username);
+            }
+        }
 
         NotificationMessage notification = new NotificationMessage(
                 ServerMessage.ServerMessageType.NOTIFICATION,
@@ -371,15 +432,29 @@ public class Server {
         );
 
         for (String user : participants.getPlayers().keySet()) {
-            var client = wsClients.get(user);
+            if (!wsClients.containsKey(user) || !wsClients.get(user).containsKey(gameID)) {
+                continue;
+            }
+            for (WsContext client : wsClients.get(user).get(gameID)) {
+                if (client != null) {
+                    client.send(notification);
+                }
+            }
+        }
+    }
 
-            if (client != null) {
-                client.send(notification);
+    private void resetWebSocketState() {
+        // Close every active WebSocket connection
+        for (Map<Integer, Set<WsContext>> userGames : wsClients.values()) {
+            for (Set<WsContext> connections : userGames.values()) {
+                for (WsContext client : connections) {
+                    client.closeSession();
+                }
             }
         }
 
-        wsClients.remove(username);
-
-        ctx.closeSession();
+        // Reset in-memory state
+        wsClients.clear();
+        gameParticipants.clear();
     }
 }
