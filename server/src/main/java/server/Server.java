@@ -190,7 +190,30 @@ public class Server {
         c.status(200);
     }
 
-    private void resign(WsMessageContext ctx) {
+    private void resign(WsMessageContext ctx) throws UnauthorizedException, DataAccessException {
+        var command = ctx.messageAsClass(UserGameCommand.class);
+
+        String authToken = command.getAuthToken();
+        int gameID = command.getGameID();
+
+        gameParticipants.get(gameID).setFinished(true);
+
+        String username = userService.getUser(authToken).username();
+
+        NotificationMessage notification = new NotificationMessage(
+                ServerMessage.ServerMessageType.NOTIFICATION,
+                username + " has resigned"
+        );
+
+        var participants = gameParticipants.get(gameID);
+
+        for (String user : participants.getPlayers().keySet()) {
+            var client = wsClients.get(user);
+
+            if (client != null) {
+                client.send(notification);
+            }
+        }
     }
 
     private void makeMove(WsMessageContext ctx) {
