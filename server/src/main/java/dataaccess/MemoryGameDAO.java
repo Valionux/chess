@@ -69,7 +69,23 @@ public class MemoryGameDAO implements GameDAO {
     }
 
     @Override
-    public void removeUser(int gameId, ChessGame.TeamColor teamColor) throws DataAccessException {
+    public void updateGame(int gameID, ChessGame game) throws DataAccessException {
+        try {
+            Game oldGame = get(gameID);
+            Game newGame = new Game(gameID,
+                    oldGame.whiteUsername(),
+                    oldGame.blackUsername(),
+                    oldGame.gameName(),
+                    game);
+
+            gameData.set(gameID - 1, newGame);
+        } catch (Exception e) {
+            throw new DataAccessException("Could not update the game");
+        }
+    }
+
+    @Override
+    public void removeUser(int gameID, ChessGame.TeamColor teamColor) throws DataAccessException {
         try {
             Game oldGame = get(gameID);
 

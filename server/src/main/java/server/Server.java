@@ -1,6 +1,8 @@
 package server;
 
 import chess.ChessGame;
+import chess.ChessMove;
+import chess.InvalidMoveException;
 import com.google.gson.JsonSyntaxException;
 import dataaccess.*;
 import dataaccess.sql.SQLAuthDAO;
@@ -23,6 +25,7 @@ import request.RegisterRequest;
 import service.*;
 import utils.GameParticipants;
 import websocket.commands.ConnectCommand;
+import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorMessage;
 import websocket.messages.LoadGameMessage;
@@ -216,8 +219,78 @@ public class Server {
         }
     }
 
-    private void makeMove(WsMessageContext ctx) {
+    private void makeMove(WsMessageContext ctx) throws UnauthorizedException, DataAccessException, InvalidMoveException {
+        var command = ctx.messageAsClass(MakeMoveCommand.class);
 
+        String authToken = command.getAuthToken();
+        int gameID = command.getGameID();
+        ChessMove move = command.getMove();
+
+        gameService.makeMove(authToken, gameID, move);
+
+        Game newGame = gameService.getGame(authToken, gameID);
+
+        String username = userService.getUser(authToken).username();
+        ChessGame.TeamColor team = gameParticipants.get(gameID).getPlayers().get(username);
+        if (team == null) {
+            throw new UnauthorizedException("the user is an observer");
+        }
+        ChessGame.TeamColor oppTeam =
+                team == ChessGame.TeamColor.WHITE ? ChessGame.TeamColor.BLACK : ChessGame.TeamColor.WHITE;
+
+        boolean checkmate = newGame.game().isInCheckmate(oppTeam);
+        boolean stalemate = newGame.game().isInStalemate(oppTeam);
+        boolean check = newGame.game().isInCheck(oppTeam);
+
+        if (checkmate || stalemate) {
+            gameParticipants.get(gameID).setFinished(true);
+        }
+
+        NotificationMessage notification = new NotificationMessage(
+                ServerMessage.ServerMessageType.NOTIFICATION,
+                "User " +
+                        username +
+                        " has played the move " +
+                        move
+        );
+
+        LoadGameMessage gameMessage = new LoadGameMessage(
+                ServerMessage.ServerMessageType.LOAD_GAME,
+                newGame);
+
+        var participants = gameParticipants.get(gameID);
+
+        for (String user : participants.getPlayers().keySet()) {
+            var client = wsClients.get(user);
+
+            if (client != null) {
+                client.send(gameMessage);
+                if (!user.equals(username)) {
+                    client.send(notification);
+                }
+
+                if (check ||
+                        checkmate ||
+                        stalemate) {
+                    String oppPlayer = gameParticipants.get(gameID).getPlayers().entrySet().stream()
+                            .filter(entry -> entry.getValue() == oppTeam)
+                            .map(Map.Entry::getKey)
+                            .findFirst()
+                            .orElse(null);
+
+                    NotificationMessage specialNotification = new NotificationMessage(
+                            ServerMessage.ServerMessageType.NOTIFICATION,
+                            "User " +
+                                    oppPlayer +
+                                    " is in " +
+                                    (checkmate ? "checkmate." :
+                                            check ? "check." :
+                                                    "stalemate.")
+                    );
+                    client.send(specialNotification);
+                }
+            }
+        }
     }
 
     private void connect(WsMessageContext ctx) throws UnauthorizedException, DataAccessException {
@@ -290,6 +363,8 @@ public class Server {
             gameService.leaveGame(authToken, gameID, team);
         }
 
+        participants.getPlayers().remove(username);
+
         NotificationMessage notification = new NotificationMessage(
                 ServerMessage.ServerMessageType.NOTIFICATION,
                 username + " has left the game"
@@ -302,8 +377,6 @@ public class Server {
                 client.send(notification);
             }
         }
-
-        participants.getPlayers().remove(username);
 
         wsClients.remove(username);
 

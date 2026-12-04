@@ -142,6 +142,23 @@ public class SQLGameDAO implements GameDAO {
     }
 
     @Override
+    public void updateGame(int gameID, ChessGame game) throws DataAccessException {
+        try (var conn = DatabaseManager.getConnection()) {
+
+            try (var preparedStatement =
+                         conn.prepareStatement("UPDATE game SET chessGame=? " +
+                                 "WHERE id=?")) {
+                preparedStatement.setString(1, new Gson().toJson(game));
+                preparedStatement.setInt(2, gameID);
+
+                preparedStatement.executeUpdate();
+            }
+        } catch (Exception e) {
+            throw new DataAccessException("could not remove user from the game", e);
+        }
+    }
+
+    @Override
     public void removeUser(int gameID, ChessGame.TeamColor teamColor) throws DataAccessException {
         try (var conn = DatabaseManager.getConnection()) {
 

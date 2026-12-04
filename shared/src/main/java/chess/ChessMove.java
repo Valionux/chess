@@ -75,7 +75,7 @@ public class ChessMove {
      * @return the castling move
      */
 
-    public ChessMove castle(ChessGame.TeamColor team, ChessPiece.PieceType side){
+    public ChessMove castle(ChessGame.TeamColor team, ChessPiece.PieceType side) {
         var backRow = team == ChessGame.TeamColor.WHITE ? 1 : 8;
         var movement = side == ChessPiece.PieceType.KING ? 2 : -2;
         return new ChessMove(new ChessPosition(backRow, 5), new ChessPosition(backRow, 5 + movement), null);
@@ -87,14 +87,19 @@ public class ChessMove {
      * @return piece type, KING if the move is king side, queen if queen side, null if the move is not a castle
      */
 
-    public ChessPiece.PieceType castleSide(){
-        for (ChessGame.TeamColor team: ChessGame.TeamColor.values()){
-            for (ChessPiece.PieceType side: ChessPiece.SIDES){
-                if (this.equals(castle(team, side))){
+    public ChessPiece.PieceType castleSide() {
+        for (ChessGame.TeamColor team : ChessGame.TeamColor.values()) {
+            for (ChessPiece.PieceType side : ChessPiece.SIDES) {
+                if (this.equals(castle(team, side))) {
                     return side;
                 }
             }
         }
         return null;
+    }
+
+    @Override
+    public String toString() {
+        return startPosition.toString() + endPosition.toString();
     }
 }

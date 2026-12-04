@@ -1,6 +1,8 @@
 package service;
 
 import chess.ChessGame;
+import chess.ChessMove;
+import chess.InvalidMoveException;
 import dataaccess.AuthDAO;
 import exceptions.DataAccessException;
 import dataaccess.GameDAO;
@@ -98,5 +100,25 @@ public class GameService {
         }
 
         return game;
+    }
+
+    public void makeMove(String authToken,
+                         int gameID,
+                         ChessMove move) throws UnauthorizedException, DataAccessException, InvalidMoveException {
+        ChessGame game = getGame(authToken, gameID).game();
+
+        game.makeMove(move);
+
+        gameDAO.updateGame(gameID, game);
+    }
+
+    public void leaveGame(String authToken,
+                          int gameID,
+                          ChessGame.TeamColor team) throws UnauthorizedException, DataAccessException {
+        if (authDAO.get(authToken) == null) {
+            throw new UnauthorizedException("Wrong authentification token");
+        }
+
+        gameDAO.removeUser(gameID, team);
     }
 }
