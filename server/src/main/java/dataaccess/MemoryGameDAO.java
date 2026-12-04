@@ -67,4 +67,22 @@ public class MemoryGameDAO implements GameDAO {
             throw new DataAccessException("Failed to insert user into the game record", e);
         }
     }
+
+    @Override
+    public void removeUser(int gameId, ChessGame.TeamColor teamColor) throws DataAccessException {
+        try {
+            Game oldGame = get(gameId);
+
+
+            Game newGame = new Game(gameId,
+                    teamColor == ChessGame.TeamColor.WHITE ? null : oldGame.whiteUsername(),
+                    teamColor == ChessGame.TeamColor.BLACK ? null : oldGame.blackUsername(),
+                    oldGame.gameName(),
+                    oldGame.game());
+
+            gameData.set(gameId - 1, newGame);
+        } catch (Exception e) {
+            throw new DataAccessException("Could not update the game");
+        }
+    }
 }

@@ -129,7 +129,7 @@ public class SQLGameDAO implements GameDAO {
             var columnName = teamColor == ChessGame.TeamColor.WHITE ? "whiteUsername" : "blackUsername";
 
             try (var preparedStatement =
-                         conn.prepareStatement("UPDATE game SET " + columnName + "=?" +
+                         conn.prepareStatement("UPDATE game SET " + columnName + "=? " +
                                  "WHERE id=?")) {
                 preparedStatement.setString(1, username);
                 preparedStatement.setInt(2, gameID);
@@ -138,6 +138,24 @@ public class SQLGameDAO implements GameDAO {
             }
         } catch (Exception e) {
             throw new DataAccessException("could not add user to the game", e);
+        }
+    }
+
+    @Override
+    public void removeUser(int gameId, ChessGame.TeamColor teamColor) throws DataAccessException {
+        try (var conn = DatabaseManager.getConnection()) {
+
+            var columnName = teamColor == ChessGame.TeamColor.WHITE ? "whiteUsername" : "blackUsername";
+
+            try (var preparedStatement =
+                         conn.prepareStatement("UPDATE game SET " + columnName + "=NULL " +
+                                 "WHERE id=?")) {
+                preparedStatement.setInt(1, gameId);
+
+                preparedStatement.executeUpdate();
+            }
+        } catch (Exception e) {
+            throw new DataAccessException("could not remove user from the game", e);
         }
     }
 

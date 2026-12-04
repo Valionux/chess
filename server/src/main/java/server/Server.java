@@ -185,10 +185,6 @@ public class Server {
     }
 
     private void resign(WsMessageContext ctx) {
-
-    }
-
-    private void leave(WsMessageContext ctx) {
     }
 
     private void makeMove(WsMessageContext ctx) {
@@ -242,5 +238,58 @@ public class Server {
                 }
             }
         }
+    }
+
+    private void leave(WsMessageContext ctx)
+            throws UnauthorizedException, DataAccessException {
+
+        var command = ctx.messageAsClass(UserGameCommand.class);
+
+        String authToken = command.getAuthToken();
+        int gameId = command.getGameID();
+
+        if (gameParticipants.get(gameId).isFinished()) {
+            return;
+        }
+
+        gameService.getGame(authToken, gameId);
+        String username = userService.getUser(authToken).username();
+
+        var participants = gameParticipants.get(gameId);
+
+        if (participants == null ||
+                !participants.getPlayers().containsKey(username)) {
+            throw new IllegalArgumentException("User is not in this game");
+        }
+
+        ChessGame.TeamColor team =
+                participants.getPlayers().get(username);
+
+        if (team != null) {
+            gameService.leaveGame(authToken, gameId, team);
+        }
+
+        NotificationMessage notification = new NotificationMessage(
+                ServerMessage.ServerMessageType.NOTIFICATION,
+                "User " + username + " has left the game"
+        );
+
+        for (String user : participants.getPlayers().keySet()) {
+            var client = wsClients.get(user);
+
+            if (client != null) {
+                client.send(notification);
+            }
+        }
+
+        participants.getPlayers().remove(username);
+
+        if (participants.getPlayers().isEmpty()) {
+            gameParticipants.remove(gameId);
+        }
+
+        wsClients.remove(username);
+
+        ctx.closeSession();
     }
 }
