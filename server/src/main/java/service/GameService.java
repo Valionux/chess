@@ -86,12 +86,12 @@ public class GameService {
         gameDAO.addUserToGame(gameID, auth.username(), playerColor);
     }
 
-    public Game getGame(String authToken, int gameId) throws UnauthorizedException, DataAccessException {
+    public Game getGame(String authToken, int gameID) throws UnauthorizedException, DataAccessException {
         if (authDAO.get(authToken) == null) {
             throw new UnauthorizedException("Wrong authentification token");
         }
 
-        var game = gameDAO.get(gameId);
+        var game = gameDAO.get(gameID);
 
         if (game == null) {
             throw new IllegalArgumentException("wrong game id");

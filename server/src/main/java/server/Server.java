@@ -88,6 +88,12 @@ public class Server {
                         try {
                             var command = ctx.messageAsClass(UserGameCommand.class);
                             var type = command.getCommandType();
+                            var gameID = command.getGameID();
+
+                            if (gameParticipants.get(gameID).isFinished()) {
+                                ctx.send(new ErrorMessage(ServerMessage.ServerMessageType.ERROR,
+                                        "Error: This game is already over, please join another game"));
+                            }
 
                             switch (type) {
                                 case CONNECT -> connect(ctx);
@@ -195,24 +201,20 @@ public class Server {
         var command = ctx.messageAsClass(ConnectCommand.class);
 
         String authToken = command.getAuthToken();
-        int gameId = command.getGameID();
-        Game game = gameService.getGame(authToken, gameId);
+        int gameID = command.getGameID();
+        Game game = gameService.getGame(authToken, gameID);
         String username = userService.getUser(authToken).username();
         ChessGame.TeamColor team = command.getTeam();
 
-        if (gameParticipants.get(gameId).isFinished()) {
-            return;
-        }
-
         wsClients.put(username, ctx);
 
-        if (gameParticipants.containsKey(gameId)) {
-            gameParticipants.get(gameId).getPlayers().
+        if (gameParticipants.containsKey(gameID)) {
+            gameParticipants.get(gameID).getPlayers().
                     put(username, team);
         } else {
             var players = new HashMap<String, ChessGame.TeamColor>();
             players.put(username, team);
-            gameParticipants.put(gameId,
+            gameParticipants.put(gameID,
                     new GameParticipants(players));
         }
 
@@ -230,7 +232,7 @@ public class Server {
                         (team == null ? "an observer" : team.name())
         );
 
-        for (String user : gameParticipants.get(gameId).getPlayers().keySet()) {
+        for (String user : gameParticipants.get(gameID).getPlayers().keySet()) {
             if (!user.equals(username)) {
                 var client = wsClients.get(user);
                 if (client != null) {
@@ -246,16 +248,12 @@ public class Server {
         var command = ctx.messageAsClass(UserGameCommand.class);
 
         String authToken = command.getAuthToken();
-        int gameId = command.getGameID();
+        int gameID = command.getGameID();
 
-        if (gameParticipants.get(gameId).isFinished()) {
-            return;
-        }
-
-        gameService.getGame(authToken, gameId);
+        gameService.getGame(authToken, gameID);
         String username = userService.getUser(authToken).username();
 
-        var participants = gameParticipants.get(gameId);
+        var participants = gameParticipants.get(gameID);
 
         if (participants == null ||
                 !participants.getPlayers().containsKey(username)) {
@@ -266,12 +264,12 @@ public class Server {
                 participants.getPlayers().get(username);
 
         if (team != null) {
-            gameService.leaveGame(authToken, gameId, team);
+            gameService.leaveGame(authToken, gameID, team);
         }
 
         NotificationMessage notification = new NotificationMessage(
                 ServerMessage.ServerMessageType.NOTIFICATION,
-                "User " + username + " has left the game"
+                username + " has left the game"
         );
 
         for (String user : participants.getPlayers().keySet()) {
@@ -283,10 +281,6 @@ public class Server {
         }
 
         participants.getPlayers().remove(username);
-
-        if (participants.getPlayers().isEmpty()) {
-            gameParticipants.remove(gameId);
-        }
 
         wsClients.remove(username);
 

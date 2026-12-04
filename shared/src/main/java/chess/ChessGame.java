@@ -99,7 +99,7 @@ public class ChessGame {
         //Handle wrong moves
 
         if (piece == null) {
-            throw new InvalidMoveException("There us no piece on this square");
+            throw new InvalidMoveException("There is no piece on this square");
         } else if (getTeamTurn() != piece.getTeamColor()) {
             throw new InvalidMoveException("It is not this team's turn");
         } else if (!legalMoves.contains(move)) {

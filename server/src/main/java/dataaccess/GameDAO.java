@@ -17,7 +17,7 @@ public interface GameDAO {
 
     void addUserToGame(int gameID, String username, ChessGame.TeamColor teamColor) throws DataAccessException;
 
-    void updateGame(int gameId, ChessGame game) throws DataAccessException;
+    void updateGame(int gameID, ChessGame game) throws DataAccessException;
 
-    void removeUser(int gameId, ChessGame.TeamColor teamColor) throws DataAccessException;
+    void removeUser(int gameID, ChessGame.TeamColor teamColor) throws DataAccessException;
 }

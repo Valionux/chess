@@ -142,7 +142,7 @@ public class SQLGameDAO implements GameDAO {
     }
 
     @Override
-    public void removeUser(int gameId, ChessGame.TeamColor teamColor) throws DataAccessException {
+    public void removeUser(int gameID, ChessGame.TeamColor teamColor) throws DataAccessException {
         try (var conn = DatabaseManager.getConnection()) {
 
             var columnName = teamColor == ChessGame.TeamColor.WHITE ? "whiteUsername" : "blackUsername";
@@ -150,7 +150,7 @@ public class SQLGameDAO implements GameDAO {
             try (var preparedStatement =
                          conn.prepareStatement("UPDATE game SET " + columnName + "=NULL " +
                                  "WHERE id=?")) {
-                preparedStatement.setInt(1, gameId);
+                preparedStatement.setInt(1, gameID);
 
                 preparedStatement.executeUpdate();
             }
