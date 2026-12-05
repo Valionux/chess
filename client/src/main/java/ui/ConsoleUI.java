@@ -109,7 +109,7 @@ public class ConsoleUI implements ServerMessageObserver {
             currentGame = game.game();
             currentPerspective = ChessGame.TeamColor.WHITE;
 
-            printBoard();
+            facade.observe(game.gameID(), currentPerspective);
 
             state = STATE.OBSERVING;
         } catch (IllegalArgumentException e) {
@@ -148,7 +148,7 @@ public class ConsoleUI implements ServerMessageObserver {
             currentGame = game.game();
             currentPerspective = color;
 
-            printBoard();
+            facade.observe(game.gameID(), currentPerspective);
 
             state = STATE.IN_GAME;
         } catch (UnauthorizedException e) {
