@@ -84,8 +84,22 @@ public class ConsoleUI implements ServerMessageObserver {
                 case "play" -> play(args);
                 case "observe" -> observe(args);
                 case "redraw" -> printBoard();
+                case "leave" -> leave();
+                case "move" -> makeMove(args);
+                case "resign" -> resign();
+                case "highlight" -> highlight(args);
                 default -> System.out.println("Please provide a valid command");
             }
+        }
+    }
+
+    private void resign() {
+        System.out.println("Are you ready to resign? [y/n]");
+        Scanner scanner = new Scanner(System.in);
+        String line = scanner.nextLine();
+        if (line.equalsIgnoreCase("y")) {
+            System.out.println("You have resigned");
+            facade.resign(currentGame.gameID());
         }
     }
 
@@ -108,12 +122,7 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void leave() {
-        facade.leaveGame(currentGame.gameID());
 
-        currentGame = null;
-        currentPerspective = null;
-
-        state = STATE.LOGGED_IN;
     }
 
     private void observe(String[] args) {

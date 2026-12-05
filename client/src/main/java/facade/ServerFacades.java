@@ -29,4 +29,6 @@ public interface ServerFacades {
     void makeMove(int gameID, ChessMove move);
 
     void leaveGame(int gameID);
+
+    void resign(int gameID);
 }
