@@ -11,7 +11,43 @@ public class Menus {
             case START -> System.out.printf(startMenu() + "%n");
             case LOGGED_IN -> System.out.printf(loggedInMenu());
             case LOGGED_OUT -> System.out.printf(loggedOutMenu());
+            case IN_GAME -> System.out.printf(inGameMenu());
+            case OBSERVING -> System.out.printf(observingMenu());
         }
+    }
+
+    private static String observingMenu() {
+        return START_MENU +
+                formatCommand(
+                        "redraw",
+                        "Redraw the chess board") +
+                formatCommand(
+                        "help",
+                        "Make this menu appear") +
+                endMenu();
+    }
+
+    private static String inGameMenu() {
+        return START_MENU +
+                formatCommand(
+                        "redraw",
+                        "Redraw the chess board") +
+                formatCommand(
+                        "leave",
+                        "Leave this game and go back to the post-login menu") +
+                formatCommand(
+                        "makemove <move>",
+                        "Make a move in the current game. " +
+                                "The format for the move is <col1row1col2row2> " +
+                                "with col1 the column of the starting position (the letter), " +
+                                "col2 the letter for the end position, and same for the rows (numbers)") +
+                formatCommand(
+                        "resign",
+                        "Resign and lose the game") +
+                formatCommand(
+                        "help",
+                        "Make this menu appear") +
+                endMenu();
     }
 
     private static String startMenu() {

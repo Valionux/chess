@@ -7,15 +7,16 @@ import facade.ServerFacades;
 import model.Game;
 import websocket.messages.ServerMessage;
 
-import java.awt.*;
 import java.util.List;
 import java.util.Scanner;
 
 import static ui.EscapeSequences.*;
 
-public class ConsoleUI implements ServerMessageObserver{
+public class ConsoleUI implements ServerMessageObserver {
     STATE state = STATE.START;
     List<Integer> gameIDs;
+    ChessGame currentGame;
+    ChessGame.TeamColor currentPerspective;
 
     final ServerFacades facade;
 
@@ -27,7 +28,9 @@ public class ConsoleUI implements ServerMessageObserver{
     public enum STATE {
         START,
         LOGGED_IN,
-        LOGGED_OUT
+        LOGGED_OUT,
+        IN_GAME,
+        OBSERVING
     }
 
     public ConsoleUI(ServerFacades facade) {
@@ -67,6 +70,7 @@ public class ConsoleUI implements ServerMessageObserver{
                 case "list" -> list();
                 case "play" -> play(args);
                 case "observe" -> observe(args);
+                case "redraw" -> printBoard();
                 default -> System.out.println("Please provide a valid command");
             }
         }
@@ -89,7 +93,12 @@ public class ConsoleUI implements ServerMessageObserver{
 
             var game = games.get(gameNumber);
 
-            printBoard(game.game(), ChessGame.TeamColor.WHITE);
+            currentGame = game.game();
+            currentPerspective = ChessGame.TeamColor.WHITE;
+
+            printBoard();
+
+            state = STATE.OBSERVING;
         } catch (IllegalArgumentException e) {
             System.out.println("Please provide the game number");
         } catch (UnauthorizedException e) {
@@ -123,7 +132,12 @@ public class ConsoleUI implements ServerMessageObserver{
             var game = games.get(gameNumber);
             facade.joinGame(color, game.gameID());
 
-            printBoard(game.game(), color);
+            currentGame = game.game();
+            currentPerspective = color;
+
+            printBoard();
+
+            state = STATE.IN_GAME;
         } catch (UnauthorizedException e) {
             System.out.println("You must be logged in to accomplish this action");
         } catch (IllegalArgumentException e) {
@@ -227,12 +241,12 @@ public class ConsoleUI implements ServerMessageObserver{
         System.out.printf("[%s] >>> ", state);
     }
 
-    public static void printBoard(ChessGame game, ChessGame.TeamColor perspective) {
-        ChessBoard board = game.getBoard();
+    private void printBoard() {
+        ChessBoard board = currentGame.getBoard();
 
-        int start = (perspective == ChessGame.TeamColor.WHITE) ? 8 : 1;
-        int end = (perspective == ChessGame.TeamColor.WHITE) ? 0 : 9;
-        int step = (perspective == ChessGame.TeamColor.WHITE) ? -1 : 1;
+        int start = (currentPerspective == ChessGame.TeamColor.WHITE) ? 8 : 1;
+        int end = (currentPerspective == ChessGame.TeamColor.WHITE) ? 0 : 9;
+        int step = (currentPerspective == ChessGame.TeamColor.WHITE) ? -1 : 1;
 
         System.out.println();
 
@@ -240,7 +254,7 @@ public class ConsoleUI implements ServerMessageObserver{
             System.out.print(row + " ");
 
             for (int col = 1; col <= 8; col++) {
-                int actualCol = (perspective == ChessGame.TeamColor.WHITE) ? col : 9 - col;
+                int actualCol = (currentPerspective == ChessGame.TeamColor.WHITE) ? col : 9 - col;
 
                 ChessPosition position = new ChessPosition(row, actualCol);
                 ChessPiece piece = board.getPiece(position);
