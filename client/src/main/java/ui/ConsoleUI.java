@@ -5,6 +5,7 @@ import exceptions.AlreadyTakenException;
 import exceptions.UnauthorizedException;
 import facade.ServerFacades;
 import model.Game;
+import websocket.messages.ServerMessage;
 
 import java.awt.*;
 import java.util.List;
@@ -12,11 +13,16 @@ import java.util.Scanner;
 
 import static ui.EscapeSequences.*;
 
-public class ConsoleUI {
+public class ConsoleUI implements ServerMessageObserver{
     STATE state = STATE.START;
     List<Integer> gameIDs;
 
     final ServerFacades facade;
+
+    @Override
+    public void notify(ServerMessage message) {
+
+    }
 
     public enum STATE {
         START,

@@ -1,6 +1,7 @@
 package facade;
 
 import chess.ChessGame;
+import chess.ChessMove;
 import model.Game;
 import exceptions.AlreadyTakenException;
 import exceptions.UnauthorizedException;
@@ -22,4 +23,7 @@ public interface ServerFacades {
     List<Game> listGames() throws UnauthorizedException;
 
     void joinGame(ChessGame.TeamColor color, int gameID) throws UnauthorizedException, AlreadyTakenException;
+
+    void observe(int gameID, ChessGame.TeamColor team);
+
 }

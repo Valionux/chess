@@ -1,6 +1,8 @@
 package facade;
 
 import chess.ChessGame;
+import chess.ChessMove;
+import facade.communicators.WebSocketCommunicator;
 import facade.model.request.CreateRequest;
 import facade.model.request.JoinRequest;
 import facade.model.request.LoginRequest;
@@ -13,6 +15,8 @@ import exceptions.ServerException;
 import model.Game;
 import exceptions.AlreadyTakenException;
 import exceptions.UnauthorizedException;
+import websocket.commands.ConnectCommand;
+import websocket.commands.UserGameCommand;
 
 import java.io.IOException;
 import java.net.URI;
@@ -24,11 +28,13 @@ import java.util.List;
 public class ServerFacade implements ServerFacades {
 
     private final HttpClient httpClient;
+    private final WebSocketCommunicator wsCommunicator;
     private final String serverUrl;
     private final Gson gson = new Gson();
     private String authToken = "";
 
     public ServerFacade(String serverUrl) {
+        this.wsCommunicator = new WebSocketCommunicator();
         this.httpClient = HttpClient.newHttpClient();
         this.serverUrl = serverUrl;
     }
@@ -248,5 +254,16 @@ public class ServerFacade implements ServerFacades {
         } catch (IOException | InterruptedException e) {
             throw new ServerException("Could not communicate with server");
         }
+    }
+
+    @Override
+    public void observe(int gameID, ChessGame.TeamColor team) {
+        ConnectCommand command =
+                new ConnectCommand(
+                        UserGameCommand.CommandType.CONNECT,
+                        authToken,
+                        gameID,
+                        team);
+        wsCommunicator.connect(serverUrl + "/ws", command);
     }
 }
