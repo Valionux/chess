@@ -23,6 +23,15 @@ public class ChessPosition {
         this.col = other.col;
     }
 
+    public ChessPosition(String position) {
+        if (position == null || !position.matches("[a-h][1-8]")) {
+            throw new IllegalArgumentException("Invalid chess position: " + position);
+        }
+
+        this.col = position.charAt(0) - 'a' + 1;
+        this.row = Character.getNumericValue(position.charAt(1));
+    }
+
     /**
      * @return which row this position is in
      * 1 codes for the bottom row

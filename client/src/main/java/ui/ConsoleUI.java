@@ -89,6 +89,24 @@ public class ConsoleUI implements ServerMessageObserver {
         }
     }
 
+    private void makeMove(String[] args) {
+        try {
+            if (args.length != 3 && args.length != 4) {
+                throw new IllegalArgumentException();
+            }
+
+            ChessMove move = new ChessMove(
+                    new ChessPosition(args[1]),
+                    new ChessPosition(args[2]),
+                    (args.length == 3 ? null : ChessPiece.PieceType.valueOf(args[3]))
+            );
+
+            facade.makeMove(currentGame.gameID(), move);
+        } catch (IllegalArgumentException e) {
+            System.out.println("Please provide a valid move");
+        }
+    }
+
     private void leave() {
         facade.leaveGame(currentGame.gameID());
 

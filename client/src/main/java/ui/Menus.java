@@ -36,11 +36,11 @@ public class Menus {
                         "leave",
                         "Leave this game and go back to the post-login menu") +
                 formatCommand(
-                        "move <move>",
+                        "move <start position> <end position> <OPTIONAL promotion piece>",
                         "Make a move in the current game. " +
-                                "The format for the move is <col1row1col2row2> " +
-                                "with col1 the column of the starting position (the letter), " +
-                                "col2 the letter for the end position, and same for the rows (numbers)") +
+                                "The format for the positions is <colrow> " +
+                                "with col the column (a letter), " +
+                                "and row the row (a number)") +
                 formatCommand(
                         "resign",
                         "Resign and lose the game") +

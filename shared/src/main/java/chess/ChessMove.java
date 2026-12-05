@@ -27,6 +27,12 @@ public class ChessMove {
         this.promotionPiece = other.promotionPiece;
     }
 
+    public ChessMove(String startPosition, String endPosition, String promotionPiece) {
+        this.startPosition = new ChessPosition(startPosition);
+        this.endPosition = new ChessPosition(endPosition);
+        this.promotionPiece = ChessPiece.PieceType.valueOf(promotionPiece);
+    }
+
     /**
      * @return ChessPosition of starting location
      */
@@ -100,6 +106,8 @@ public class ChessMove {
 
     @Override
     public String toString() {
-        return startPosition.toString() + endPosition.toString();
+        return startPosition.toString() + " " +
+                endPosition.toString() +
+                (promotionPiece == null ? "" : " " + promotionPiece);
     }
 }
