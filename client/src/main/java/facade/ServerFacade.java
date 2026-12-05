@@ -16,6 +16,7 @@ import model.Game;
 import exceptions.AlreadyTakenException;
 import exceptions.UnauthorizedException;
 import websocket.commands.ConnectCommand;
+import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 
 import java.io.IOException;
@@ -265,5 +266,17 @@ public class ServerFacade implements ServerFacades {
                         gameID,
                         team);
         wsCommunicator.connect(serverUrl + "/ws", command);
+    }
+
+    @Override
+    public void makeMove(int gameID, ChessMove move) {
+        MakeMoveCommand command =
+                new MakeMoveCommand(
+                        UserGameCommand.CommandType.MAKE_MOVE,
+                        authToken,
+                        gameID,
+                        move
+                );
+        wsCommunicator.send(command);
     }
 }
