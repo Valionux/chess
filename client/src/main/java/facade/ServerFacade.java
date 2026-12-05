@@ -279,4 +279,15 @@ public class ServerFacade implements ServerFacades {
                 );
         wsCommunicator.send(command);
     }
+
+    @Override
+    public void leaveGame(int gameID) {
+        UserGameCommand command =
+                new UserGameCommand(
+                        UserGameCommand.CommandType.LEAVE,
+                        authToken,
+                        gameID
+                );
+        wsCommunicator.send(command);
+    }
 }

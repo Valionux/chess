@@ -27,4 +27,6 @@ public interface ServerFacades {
     void observe(int gameID, ChessGame.TeamColor team);
 
     void makeMove(int gameID, ChessMove move);
+
+    void leaveGame(int gameID);
 }

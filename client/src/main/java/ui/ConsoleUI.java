@@ -18,7 +18,7 @@ import static ui.EscapeSequences.*;
 public class ConsoleUI implements ServerMessageObserver {
     STATE state = STATE.START;
     List<Integer> gameIDs;
-    ChessGame currentGame;
+    Game currentGame;
     ChessGame.TeamColor currentPerspective;
 
     final ServerFacades facade;
@@ -30,7 +30,7 @@ public class ConsoleUI implements ServerMessageObserver {
             case LOAD_GAME -> {
                 LoadGameMessage loadMessage = (LoadGameMessage) message;
 
-                currentGame = loadMessage.getGame().game();
+                currentGame = loadMessage.getGame();
                 printBoard();
             }
             case NOTIFICATION -> System.out.println(((NotificationMessage) message).getMessage());
@@ -89,6 +89,15 @@ public class ConsoleUI implements ServerMessageObserver {
         }
     }
 
+    private void leave() {
+        facade.leaveGame(currentGame.gameID());
+
+        currentGame = null;
+        currentPerspective = null;
+
+        state = STATE.LOGGED_IN;
+    }
+
     private void observe(String[] args) {
         try {
             if (args.length != 2) {
@@ -106,7 +115,7 @@ public class ConsoleUI implements ServerMessageObserver {
 
             var game = games.get(gameNumber);
 
-            currentGame = game.game();
+            currentGame = game;
             currentPerspective = ChessGame.TeamColor.WHITE;
 
             facade.observe(game.gameID(), currentPerspective);
@@ -145,7 +154,7 @@ public class ConsoleUI implements ServerMessageObserver {
             var game = games.get(gameNumber);
             facade.joinGame(color, game.gameID());
 
-            currentGame = game.game();
+            currentGame = game;
             currentPerspective = color;
 
             facade.observe(game.gameID(), currentPerspective);
@@ -255,7 +264,7 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void printBoard() {
-        ChessBoard board = currentGame.getBoard();
+        ChessBoard board = currentGame.game().getBoard();
 
         int start = (currentPerspective == ChessGame.TeamColor.WHITE) ? 8 : 1;
         int end = (currentPerspective == ChessGame.TeamColor.WHITE) ? 0 : 9;
