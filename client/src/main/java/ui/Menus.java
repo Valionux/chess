@@ -36,7 +36,7 @@ public class Menus {
                         "leave",
                         "Leave this game and go back to the post-login menu") +
                 formatCommand(
-                        "makemove <move>",
+                        "move <move>",
                         "Make a move in the current game. " +
                                 "The format for the move is <col1row1col2row2> " +
                                 "with col1 the column of the starting position (the letter), " +
@@ -44,6 +44,10 @@ public class Menus {
                 formatCommand(
                         "resign",
                         "Resign and lose the game") +
+                formatCommand(
+                        "highlight <position>",
+                        "Highlight all legal moves for a piece. " +
+                                "The position should be in the format <colrow>") +
                 formatCommand(
                         "help",
                         "Make this menu appear") +

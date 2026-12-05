@@ -5,6 +5,9 @@ import exceptions.AlreadyTakenException;
 import exceptions.UnauthorizedException;
 import facade.ServerFacades;
 import model.Game;
+import websocket.messages.ErrorMessage;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
 import java.util.List;
@@ -22,7 +25,17 @@ public class ConsoleUI implements ServerMessageObserver {
 
     @Override
     public void notify(ServerMessage message) {
+        ServerMessage.ServerMessageType type = message.getServerMessageType();
+        switch (type) {
+            case LOAD_GAME -> {
+                LoadGameMessage loadMessage = (LoadGameMessage) message;
 
+                currentGame = loadMessage.getGame().game();
+                printBoard();
+            }
+            case NOTIFICATION -> System.out.println(((NotificationMessage) message).getMessage());
+            case ERROR -> System.out.println(((ErrorMessage) message).getMessage());
+        }
     }
 
     public enum STATE {
