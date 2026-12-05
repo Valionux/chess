@@ -10,6 +10,8 @@ import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Scanner;
 
@@ -90,6 +92,28 @@ public class ConsoleUI implements ServerMessageObserver {
                 case "highlight" -> highlight(args);
                 default -> System.out.println("Please provide a valid command");
             }
+        }
+    }
+
+    private void highlight(String[] args) {
+        try {
+            if (args.length != 2) {
+                throw new IllegalArgumentException();
+            }
+
+            ChessPosition startPosition = new ChessPosition(args[1]);
+
+            Collection<ChessMove> moves = currentGame.game().validMoves(startPosition);
+
+            Collection<ChessPosition> endPositions = new ArrayList<>(moves.stream()
+                    .map(ChessMove::getEndPosition)
+                    .toList());
+
+            endPositions.add(startPosition);
+
+            printBoard(endPositions);
+        } catch (IllegalArgumentException e) {
+            System.out.println("Please provide a valid position");
         }
     }
 
@@ -291,6 +315,10 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void printBoard() {
+        printBoard(new ArrayList<>());
+    }
+
+    private void printBoard(Collection<ChessPosition> positions) {
         ChessBoard board = currentGame.game().getBoard();
 
         int start = (currentPerspective == ChessGame.TeamColor.WHITE) ? 8 : 1;
@@ -308,7 +336,9 @@ public class ConsoleUI implements ServerMessageObserver {
                 ChessPosition position = new ChessPosition(row, actualCol);
                 ChessPiece piece = board.getPiece(position);
 
-                printSquare(piece, row, actualCol);
+                boolean highlight = positions.contains(position);
+
+                printSquare(piece, row, actualCol, highlight);
             }
 
             System.out.println(EscapeSequences.RESET_BG_COLOR);
@@ -325,12 +355,12 @@ public class ConsoleUI implements ServerMessageObserver {
                 + columnPadding + "h");
     }
 
-    private static void printSquare(ChessPiece piece, int row, int col) {
+    private static void printSquare(ChessPiece piece, int row, int col, boolean highlight) {
         boolean lightSquare = (row + col) % 2 == 1;
 
         String background = lightSquare
-                ? EscapeSequences.SET_BG_COLOR_LIGHT_GREY
-                : EscapeSequences.SET_BG_COLOR_DARK_GREY;
+                ? (highlight ? SET_BG_COLOR_GREEN : EscapeSequences.SET_BG_COLOR_LIGHT_GREY)
+                : (highlight ? SET_BG_COLOR_DARK_GREEN : EscapeSequences.SET_BG_COLOR_DARK_GREY);
 
         String symbol = EscapeSequences.EMPTY;
 
