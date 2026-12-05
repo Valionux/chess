@@ -122,7 +122,7 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void leave() {
-
+        facade.leaveGame(currentGame.gameID());
     }
 
     private void observe(String[] args) {
