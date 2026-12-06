@@ -13,6 +13,8 @@ public class ClientMain {
 
         ConsoleUI ui = new ConsoleUI(facade);
 
+        facade.setObserver(ui);
+
         ui.run();
     }
 }

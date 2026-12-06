@@ -104,8 +104,15 @@ public class GameService {
 
     public void makeMove(String authToken,
                          int gameID,
-                         ChessMove move) throws UnauthorizedException, DataAccessException, InvalidMoveException {
+                         ChessMove move, ChessGame.TeamColor team)
+            throws UnauthorizedException,
+            DataAccessException,
+            InvalidMoveException {
         ChessGame game = getGame(authToken, gameID).game();
+
+        if (team != game.getBoard().getPiece(move.getStartPosition()).getTeamColor()) {
+            throw new InvalidMoveException("You cannot play for your opponent");
+        }
 
         game.makeMove(move);
 

@@ -5,10 +5,13 @@ import chess.ChessMove;
 import model.Game;
 import exceptions.AlreadyTakenException;
 import exceptions.UnauthorizedException;
+import ui.ServerMessageObserver;
 
 import java.util.List;
 
 public interface ServerFacades {
+
+    void setObserver(ServerMessageObserver observer);
 
     String register(String username, String password, String email) throws AlreadyTakenException;
 
@@ -24,7 +27,7 @@ public interface ServerFacades {
 
     void joinGame(ChessGame.TeamColor color, int gameID) throws UnauthorizedException, AlreadyTakenException;
 
-    void observe(int gameID, ChessGame.TeamColor team);
+    void observe(int gameID);
 
     void makeMove(int gameID, ChessMove move);
 

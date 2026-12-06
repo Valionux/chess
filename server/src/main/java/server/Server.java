@@ -24,7 +24,6 @@ import request.LoginRequest;
 import request.RegisterRequest;
 import service.*;
 import utils.GameParticipants;
-import websocket.commands.ConnectCommand;
 import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorMessage;
@@ -32,6 +31,7 @@ import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -210,7 +210,7 @@ public class Server {
         String username = userService.getUser(authToken).username();
 
         if (participants.getPlayers().get(username) == null) {
-            return;
+            throw new IllegalArgumentException("User is an observer");
         }
 
         participants.setFinished(true);
@@ -252,7 +252,7 @@ public class Server {
             throw new UnauthorizedException("the user is an observer");
         }
 
-        gameService.makeMove(authToken, gameID, move);
+        gameService.makeMove(authToken, gameID, move, team);
 
         Game newGame = gameService.getGame(authToken, gameID);
 
@@ -320,13 +320,17 @@ public class Server {
     }
 
     private void connect(WsMessageContext ctx) throws UnauthorizedException, DataAccessException {
-        var command = ctx.messageAsClass(ConnectCommand.class);
+        var command = ctx.messageAsClass(UserGameCommand.class);
 
         String authToken = command.getAuthToken();
         int gameID = command.getGameID();
         Game game = gameService.getGame(authToken, gameID);
         String username = userService.getUser(authToken).username();
-        ChessGame.TeamColor team = command.getTeam();
+
+        ChessGame.TeamColor team = game.whiteUsername().equals(username) ?
+                ChessGame.TeamColor.WHITE :
+                (game.blackUsername().equals(username) ? ChessGame.TeamColor.BLACK :
+                        null);
 
         if (wsClients.containsKey(username)) {
             var user = wsClients.get(username);
@@ -349,7 +353,7 @@ public class Server {
             gameParticipants.get(gameID).getPlayers().
                     put(username, team);
         } else {
-            var players = new ConcurrentHashMap<String, ChessGame.TeamColor>();
+            var players = new HashMap<String, ChessGame.TeamColor>();
             players.put(username, team);
             gameParticipants.put(gameID,
                     new GameParticipants(players));

@@ -15,7 +15,7 @@ import exceptions.ServerException;
 import model.Game;
 import exceptions.AlreadyTakenException;
 import exceptions.UnauthorizedException;
-import websocket.commands.ConnectCommand;
+import ui.ServerMessageObserver;
 import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 
@@ -38,6 +38,11 @@ public class ServerFacade implements ServerFacades {
         this.wsCommunicator = new WebSocketCommunicator();
         this.httpClient = HttpClient.newHttpClient();
         this.serverUrl = serverUrl;
+    }
+
+    @Override
+    public void setObserver(ServerMessageObserver observer) {
+        wsCommunicator.setObserver(observer);
     }
 
     @Override
@@ -258,13 +263,12 @@ public class ServerFacade implements ServerFacades {
     }
 
     @Override
-    public void observe(int gameID, ChessGame.TeamColor team) {
-        ConnectCommand command =
-                new ConnectCommand(
+    public void observe(int gameID) {
+        UserGameCommand command =
+                new UserGameCommand(
                         UserGameCommand.CommandType.CONNECT,
                         authToken,
-                        gameID,
-                        team);
+                        gameID);
         wsCommunicator.connect(serverUrl + "/ws", command);
     }
 

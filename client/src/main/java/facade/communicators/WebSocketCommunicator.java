@@ -2,7 +2,6 @@ package facade.communicators;
 
 import com.google.gson.Gson;
 import ui.ServerMessageObserver;
-import websocket.commands.ConnectCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ServerMessage;
 
@@ -24,7 +23,7 @@ public class WebSocketCommunicator
         this.observer = observer;
     }
 
-    public void connect(String url, ConnectCommand command) {
+    public void connect(String url, UserGameCommand command) {
         HttpClient client = HttpClient.newHttpClient();
 
         client.newWebSocketBuilder()

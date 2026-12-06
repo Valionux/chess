@@ -36,7 +36,7 @@ public class ConsoleUI implements ServerMessageObserver {
                 printBoard();
             }
             case NOTIFICATION -> System.out.println(((NotificationMessage) message).getMessage());
-            case ERROR -> System.out.println(((ErrorMessage) message).getMessage());
+            case ERROR -> System.out.println(((ErrorMessage) message).getErrorMessage());
         }
     }
 
@@ -169,7 +169,7 @@ public class ConsoleUI implements ServerMessageObserver {
             currentGame = game;
             currentPerspective = ChessGame.TeamColor.WHITE;
 
-            facade.observe(game.gameID(), currentPerspective);
+            facade.observe(game.gameID());
 
             state = STATE.OBSERVING;
         } catch (IllegalArgumentException e) {
@@ -208,7 +208,7 @@ public class ConsoleUI implements ServerMessageObserver {
             currentGame = game;
             currentPerspective = color;
 
-            facade.observe(game.gameID(), currentPerspective);
+            facade.observe(game.gameID());
 
             state = STATE.IN_GAME;
         } catch (UnauthorizedException e) {
