@@ -247,7 +247,7 @@ public class Server {
         var participants = gameParticipants.get(gameID);
 
         if (participants == null || participants.isFinished()) {
-            throw new IllegalArgumentException("Game is finished or unavailable");
+            throw new InvalidMoveException("Game is finished or unavailable");
         }
 
         String username = userService.getUser(authToken).username();

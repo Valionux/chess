@@ -22,6 +22,13 @@ public class Menus {
                         "redraw",
                         "Redraw the chess board") +
                 formatCommand(
+                        "leave",
+                        "Leave this game and go back to the post-login menu") +
+                formatCommand(
+                        "highlight <position>",
+                        "Highlight all legal moves for a piece. " +
+                                "The position should be in the format <colrow>") +
+                formatCommand(
                         "help",
                         "Make this menu appear") +
                 endMenu();
@@ -36,7 +43,7 @@ public class Menus {
                         "leave",
                         "Leave this game and go back to the post-login menu") +
                 formatCommand(
-                        "move <start position> <end position> <OPTIONAL promotion piece>",
+                        "move <start> <end> <OPTIONAL promotion>",
                         "Make a move in the current game. " +
                                 "The format for the positions is <colrow> " +
                                 "with col the column (a letter), " +

@@ -11,6 +11,7 @@ import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static ui.EscapeSequences.*;
 
@@ -102,7 +103,7 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void highlight(String[] args) {
-        checkState(STATE.IN_GAME);
+        checkState(STATE.IN_GAME, STATE.OBSERVING);
 
         try {
             if (args.length != 2) {
@@ -167,7 +168,7 @@ public class ConsoleUI implements ServerMessageObserver {
             ChessMove move = new ChessMove(
                     new ChessPosition(args[1]),
                     new ChessPosition(args[2]),
-                    (args.length == 3 ? null : ChessPiece.PieceType.valueOf(args[3]))
+                    (args.length == 3 ? null : ChessPiece.PieceType.valueOf(args[3].toUpperCase()))
             );
 
             facade.makeMove(currentGame.gameID(), move);
@@ -177,13 +178,7 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void leave() {
-        if (state != STATE.IN_GAME && state != STATE.OBSERVING) {
-            throw new IllegalStateException("You must be in the " +
-                    STATE.IN_GAME +
-                    " or in the " +
-                    STATE.OBSERVING +
-                    " menu to accomplish this action");
-        }
+        checkState(STATE.IN_GAME, STATE.OBSERVING);
 
         facade.leaveGame(currentGame.gameID());
         System.out.println("You have left the game");
@@ -213,9 +208,9 @@ public class ConsoleUI implements ServerMessageObserver {
             currentGame = game;
             currentPerspective = ChessGame.TeamColor.WHITE;
 
-            facade.observe(game.gameID());
-
             state = STATE.OBSERVING;
+
+            facade.observe(game.gameID());
         } catch (IllegalArgumentException e) {
             System.out.println("Please provide the game number");
         } catch (UnauthorizedException e) {
@@ -271,9 +266,9 @@ public class ConsoleUI implements ServerMessageObserver {
         currentGame = game;
         currentPerspective = color;
 
-        facade.observe(game.gameID());
-
         state = STATE.IN_GAME;
+
+        facade.observe(game.gameID());
     }
 
     private void list() {
@@ -385,13 +380,7 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void printBoard(Collection<ChessPosition> positions) {
-        if (currentGame == null) {
-            throw new IllegalStateException("You must be in the " +
-                    STATE.IN_GAME +
-                    " or in the " +
-                    STATE.OBSERVING +
-                    " menu to accomplish this action");
-        }
+        checkState(STATE.IN_GAME, STATE.OBSERVING);
 
         ChessBoard board = currentGame.game().getBoard();
 
@@ -474,12 +463,18 @@ public class ConsoleUI implements ServerMessageObserver {
         };
     }
 
-    private void checkState(STATE desiredState) {
-        if (state != desiredState) {
-            throw new IllegalStateException(
-                    "You must be in the " +
-                            desiredState.toString() +
-                            " menu to accomplish this action");
+    private void checkState(STATE... desiredStates) {
+        for (STATE desiredState : desiredStates) {
+            if (state == desiredState) {
+                return;
+            }
         }
+
+        throw new IllegalStateException(
+                "You must be in the " +
+                        Arrays.stream(desiredStates)
+                                .map(STATE::name)
+                                .collect(Collectors.joining(" or ")) +
+                        " menu to accomplish this action");
     }
 }
