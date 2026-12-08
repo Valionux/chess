@@ -87,22 +87,7 @@ public class Server {
 
         javalin.ws("/ws", ws -> {
             ws.onConnect(WsContext::enableAutomaticPings);
-            ws.onMessage(ctx ->
-            {
-                try {
-                    var command = ctx.messageAsClass(UserGameCommand.class);
-                    var type = command.getCommandType();
-
-                    switch (type) {
-                        case CONNECT -> connect(ctx);
-                        case MAKE_MOVE -> makeMove(ctx);
-                        case LEAVE -> leave(ctx);
-                        case RESIGN -> resign(ctx);
-                    }
-                } catch (Exception e) {
-                    wsExceptionHandler(e, ctx);
-                }
-            });
+            ws.onMessage(this::handleMessage);
             ws.onClose(ctx -> wsClients.entrySet().removeIf(userEntry -> {
                 userEntry.getValue().entrySet().removeIf(gameEntry -> {
                     gameEntry.getValue().remove(ctx);
@@ -111,6 +96,22 @@ public class Server {
                 return userEntry.getValue().isEmpty();
             }));
         });
+    }
+
+    private void handleMessage(WsMessageContext ctx) {
+        try {
+            var command = ctx.messageAsClass(UserGameCommand.class);
+            var type = command.getCommandType();
+
+            switch (type) {
+                case CONNECT -> connect(ctx);
+                case MAKE_MOVE -> makeMove(ctx);
+                case LEAVE -> leave(ctx);
+                case RESIGN -> resign(ctx);
+            }
+        } catch (Exception e) {
+            wsExceptionHandler(e, ctx);
+        }
     }
 
     public int run(int desiredPort) {
@@ -221,13 +222,17 @@ public class Server {
         );
 
         for (String user : participants.getPlayers().keySet()) {
-            if (!wsClients.containsKey(user) || !wsClients.get(user).containsKey(gameID)) {
-                continue;
-            }
-            for (WsContext client : wsClients.get(user).get(gameID)) {
-                if (client != null) {
-                    client.send(notification);
-                }
+            sendNotificationToAllClients(user, gameID, notification);
+        }
+    }
+
+    private void sendNotificationToAllClients(String user, int gameID, NotificationMessage notification) {
+        if (!wsClients.containsKey(user) || !wsClients.get(user).containsKey(gameID)) {
+            return;
+        }
+        for (WsContext client : wsClients.get(user).get(gameID)) {
+            if (client != null) {
+                client.send(notification);
             }
         }
     }
@@ -290,7 +295,13 @@ public class Server {
                         client.send(notification);
                     }
 
-                    sendSpecialNotification(client, check, checkmate, stalemate, gameID, oppTeam);
+                    sendSpecialNotification(
+                            client,
+                            check,
+                            checkmate,
+                            stalemate,
+                            gameID,
+                            oppTeam);
                 }
             }
         }
@@ -378,14 +389,7 @@ public class Server {
 
         for (String user : gameParticipants.get(gameID).getPlayers().keySet()) {
             if (!user.equals(username)) {
-                if (!wsClients.containsKey(user) || !wsClients.get(user).containsKey(gameID)) {
-                    continue;
-                }
-                for (WsContext client : wsClients.get(user).get(gameID)) {
-                    if (client != null) {
-                        client.send(notification);
-                    }
-                }
+                sendNotificationToAllClients(user, gameID, notification);
             }
         }
     }
@@ -439,14 +443,7 @@ public class Server {
         );
 
         for (String user : participants.getPlayers().keySet()) {
-            if (!wsClients.containsKey(user) || !wsClients.get(user).containsKey(gameID)) {
-                continue;
-            }
-            for (WsContext client : wsClients.get(user).get(gameID)) {
-                if (client != null) {
-                    client.send(notification);
-                }
-            }
+            sendNotificationToAllClients(user, gameID, notification);
         }
     }
 
