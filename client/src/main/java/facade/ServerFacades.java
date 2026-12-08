@@ -7,6 +7,7 @@ import exceptions.AlreadyTakenException;
 import exceptions.UnauthorizedException;
 import ui.ServerMessageObserver;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface ServerFacades {
@@ -34,4 +35,6 @@ public interface ServerFacades {
     void leaveGame(int gameID);
 
     void resign(int gameID);
+
+    Collection<ChessGame.TeamColor> isPlayer(int gameID) throws UnauthorizedException;
 }

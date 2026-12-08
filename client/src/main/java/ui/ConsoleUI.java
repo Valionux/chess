@@ -10,10 +10,7 @@ import websocket.messages.LoadGameMessage;
 import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Scanner;
+import java.util.*;
 
 import static ui.EscapeSequences.*;
 
@@ -38,6 +35,7 @@ public class ConsoleUI implements ServerMessageObserver {
             case NOTIFICATION -> System.out.println(((NotificationMessage) message).getMessage());
             case ERROR -> System.out.println(((ErrorMessage) message).getErrorMessage());
         }
+        printState();
     }
 
     public enum STATE {
@@ -75,27 +73,37 @@ public class ConsoleUI implements ServerMessageObserver {
 
             var args = line.split(" ");
 
-            switch (args[0]) {
-                case "help" -> Menus.printMenu(state);
-                case "register" -> register(args);
-                case "login" -> login(args);
-                case "clear" -> clear();
-                case "logout" -> logout();
-                case "create" -> create(args);
-                case "list" -> list();
-                case "play" -> play(args);
-                case "observe" -> observe(args);
-                case "redraw" -> printBoard();
-                case "leave" -> leave();
-                case "move" -> makeMove(args);
-                case "resign" -> resign();
-                case "highlight" -> highlight(args);
-                default -> System.out.println("Please provide a valid command");
+            try {
+                possibleMenus(args);
+            } catch (IllegalStateException e) {
+                System.out.println(e.getMessage());
             }
         }
     }
 
+    private void possibleMenus(String[] args) {
+        switch (args[0]) {
+            case "help" -> Menus.printMenu(state);
+            case "register" -> register(args);
+            case "login" -> login(args);
+            case "clear" -> clear();
+            case "logout" -> logout();
+            case "create" -> create(args);
+            case "list" -> list();
+            case "play" -> play(args);
+            case "observe" -> observe(args);
+            case "redraw" -> printBoard();
+            case "leave" -> leave();
+            case "move" -> makeMove(args);
+            case "resign" -> resign();
+            case "highlight" -> highlight(args);
+            default -> System.out.println("Please provide a valid command");
+        }
+    }
+
     private void highlight(String[] args) {
+        checkState(STATE.IN_GAME);
+
         try {
             if (args.length != 2) {
                 throw new IllegalArgumentException();
@@ -104,6 +112,11 @@ public class ConsoleUI implements ServerMessageObserver {
             ChessPosition startPosition = new ChessPosition(args[1]);
 
             Collection<ChessMove> moves = currentGame.game().validMoves(startPosition);
+
+            if (moves == null) {
+                System.out.println("This square is empty");
+                return;
+            }
 
             Collection<ChessPosition> endPositions = new ArrayList<>(moves.stream()
                     .map(ChessMove::getEndPosition)
@@ -118,16 +131,34 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void resign() {
-        System.out.println("Are you ready to resign? [y/n]");
-        Scanner scanner = new Scanner(System.in);
-        String line = scanner.nextLine();
-        if (line.equalsIgnoreCase("y")) {
-            System.out.println("You have resigned");
-            facade.resign(currentGame.gameID());
+        checkState(STATE.IN_GAME);
+
+        try {
+            if (facade.isPlayer(currentGame.gameID()).isEmpty()) {
+                System.out.println("You must be a player to resign");
+                return;
+            }
+
+            System.out.println("Are you ready to resign? [y/n]");
+            Scanner scanner = new Scanner(System.in);
+            String line = scanner.nextLine();
+            if (line.equalsIgnoreCase("y")) {
+                System.out.println("You have resigned");
+                facade.resign(currentGame.gameID());
+            }
+        } catch (UnauthorizedException e) {
+            System.out.println("Please log in before performing this action");
         }
     }
 
     private void makeMove(String[] args) {
+        checkState(STATE.IN_GAME);
+
+        if (state == STATE.OBSERVING) {
+            System.out.println("You must be a player to make moves");
+            return;
+        }
+
         try {
             if (args.length != 3 && args.length != 4) {
                 throw new IllegalArgumentException();
@@ -146,10 +177,23 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void leave() {
+        if (state != STATE.IN_GAME && state != STATE.OBSERVING) {
+            throw new IllegalStateException("You must be in the " +
+                    STATE.IN_GAME +
+                    " or in the " +
+                    STATE.OBSERVING +
+                    " menu to accomplish this action");
+        }
+
         facade.leaveGame(currentGame.gameID());
+        System.out.println("You have left the game");
+        state = STATE.LOGGED_IN;
+        currentGame = null;
     }
 
     private void observe(String[] args) {
+        checkState(STATE.LOGGED_IN);
+
         try {
             if (args.length != 2) {
                 throw new IllegalArgumentException();
@@ -180,6 +224,8 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void play(String[] args) {
+        checkState(STATE.LOGGED_IN);
+
         try {
             if (args.length != 3) {
                 throw new IllegalArgumentException();
@@ -202,15 +248,16 @@ public class ConsoleUI implements ServerMessageObserver {
                 throw new IllegalArgumentException();
             }
 
-            var game = games.get(gameNumber);
+            Game game = games.get(gameNumber);
+
+            if (facade.isPlayer(game.gameID()).contains(color)) {
+                observeAsPlayer(game, color);
+                return;
+            }
+
             facade.joinGame(color, game.gameID());
 
-            currentGame = game;
-            currentPerspective = color;
-
-            facade.observe(game.gameID());
-
-            state = STATE.IN_GAME;
+            observeAsPlayer(game, color);
         } catch (UnauthorizedException e) {
             System.out.println("You must be logged in to accomplish this action");
         } catch (IllegalArgumentException e) {
@@ -220,7 +267,18 @@ public class ConsoleUI implements ServerMessageObserver {
         }
     }
 
+    private void observeAsPlayer(Game game, ChessGame.TeamColor color) {
+        currentGame = game;
+        currentPerspective = color;
+
+        facade.observe(game.gameID());
+
+        state = STATE.IN_GAME;
+    }
+
     private void list() {
+        checkState(STATE.LOGGED_IN);
+
         try {
             var games = facade.listGames();
             this.gameIDs = games.stream()
@@ -237,6 +295,8 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void create(String[] args) {
+        checkState(STATE.LOGGED_IN);
+
         if (args.length != 2) {
             System.out.println("Please provide a name for the game");
             return;
@@ -250,6 +310,8 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void logout() {
+        checkState(STATE.LOGGED_IN);
+
         try {
             facade.logout();
             System.out.println("Successfully logged out");
@@ -266,6 +328,8 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void login(String[] args) {
+        checkState(STATE.LOGGED_OUT);
+
         if (args.length != 3) {
             System.out.println("Please provide a username and a password");
             return;
@@ -282,6 +346,8 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void register(String[] args) {
+        checkState(STATE.LOGGED_OUT);
+
         if (args.length != 4) {
             System.out.println("Please provide a username, a password and an email");
             return;
@@ -310,7 +376,7 @@ public class ConsoleUI implements ServerMessageObserver {
         }
     }
 
-    void printState() {
+    private void printState() {
         System.out.printf("[%s] >>> ", state);
     }
 
@@ -319,6 +385,14 @@ public class ConsoleUI implements ServerMessageObserver {
     }
 
     private void printBoard(Collection<ChessPosition> positions) {
+        if (currentGame == null) {
+            throw new IllegalStateException("You must be in the " +
+                    STATE.IN_GAME +
+                    " or in the " +
+                    STATE.OBSERVING +
+                    " menu to accomplish this action");
+        }
+
         ChessBoard board = currentGame.game().getBoard();
 
         int start = (currentPerspective == ChessGame.TeamColor.WHITE) ? 8 : 1;
@@ -345,14 +419,26 @@ public class ConsoleUI implements ServerMessageObserver {
         }
 
         String columnPadding = "\u2003 ";
-        System.out.println("\u200A\u200A   a"
-                + columnPadding + "b"
-                + columnPadding + "c"
-                + columnPadding + "d"
-                + columnPadding + "e"
-                + columnPadding + "f"
-                + columnPadding + "g"
-                + columnPadding + "h");
+
+        List<String> letters = new ArrayList<>(List.of(
+                "a",
+                "b",
+                "c",
+                "d",
+                "e",
+                "f",
+                "g",
+                "h"
+        ));
+
+        if (currentPerspective == ChessGame.TeamColor.BLACK) {
+            Collections.reverse(letters);
+        }
+
+        String columnLetters = "\u200A\u200A   " +
+                String.join(columnPadding, letters);
+
+        System.out.println(columnLetters);
     }
 
     private static void printSquare(ChessPiece piece, int row, int col, boolean highlight) {
@@ -386,5 +472,14 @@ public class ConsoleUI implements ServerMessageObserver {
             case PAWN -> piece.getTeamColor() == ChessGame.TeamColor.WHITE
                     ? EscapeSequences.WHITE_PAWN : EscapeSequences.BLACK_PAWN;
         };
+    }
+
+    private void checkState(STATE desiredState) {
+        if (state != desiredState) {
+            throw new IllegalStateException(
+                    "You must be in the " +
+                            desiredState.toString() +
+                            " menu to accomplish this action");
+        }
     }
 }

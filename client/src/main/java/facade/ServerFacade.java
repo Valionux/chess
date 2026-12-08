@@ -24,6 +24,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 public class ServerFacade implements ServerFacades {
@@ -33,6 +35,7 @@ public class ServerFacade implements ServerFacades {
     private final String serverUrl;
     private final Gson gson = new Gson();
     private String authToken = "";
+    private String username;
 
     public ServerFacade(String serverUrl) {
         this.wsCommunicator = new WebSocketCommunicator();
@@ -66,6 +69,7 @@ public class ServerFacade implements ServerFacades {
                 );
 
                 this.authToken = result.authToken();
+                this.username = result.username();
                 return username;
             } else if (response.statusCode() == 400) {
                 throw new IllegalArgumentException("Wrong arguments");
@@ -100,6 +104,7 @@ public class ServerFacade implements ServerFacades {
                 );
 
                 this.authToken = result.authToken();
+                this.username = result.username();
                 return username;
             } else if (response.statusCode() == 401) {
                 throw new UnauthorizedException("Username or password is incorrect");
@@ -126,6 +131,9 @@ public class ServerFacade implements ServerFacades {
                     request,
                     HttpResponse.BodyHandlers.ofString()
             );
+
+            authToken = "";
+            username = "";
 
             if (response.statusCode() != 200) {
                 if (response.statusCode() == 401) {
@@ -304,5 +312,27 @@ public class ServerFacade implements ServerFacades {
                         gameID
                 );
         wsCommunicator.send(command);
+    }
+
+    @Override
+    public Collection<ChessGame.TeamColor> isPlayer(int gameID) throws UnauthorizedException {
+        Game game = getGame(gameID);
+
+        var teams = new ArrayList<ChessGame.TeamColor>();
+
+        if (game.whiteUsername() != null && game.whiteUsername().equals(username)) {
+            teams.add(ChessGame.TeamColor.WHITE);
+        } else if (game.blackUsername() != null && game.blackUsername().equals(username)) {
+            teams.add(ChessGame.TeamColor.BLACK);
+        }
+
+        return teams;
+    }
+
+    private Game getGame(int gameID) throws UnauthorizedException {
+        return listGames().stream()
+                .filter(game -> game.gameID() == gameID)
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Game not found"));
     }
 }

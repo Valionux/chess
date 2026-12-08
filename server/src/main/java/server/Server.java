@@ -327,9 +327,12 @@ public class Server {
         Game game = gameService.getGame(authToken, gameID);
         String username = userService.getUser(authToken).username();
 
-        ChessGame.TeamColor team = game.whiteUsername().equals(username) ?
+        String white = game.whiteUsername();
+        String black = game.blackUsername();
+
+        ChessGame.TeamColor team = (white != null && white.equals(username)) ?
                 ChessGame.TeamColor.WHITE :
-                (game.blackUsername().equals(username) ? ChessGame.TeamColor.BLACK :
+                (black != null && black.equals(username) ? ChessGame.TeamColor.BLACK :
                         null);
 
         if (wsClients.containsKey(username)) {

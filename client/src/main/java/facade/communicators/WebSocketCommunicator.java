@@ -3,6 +3,9 @@ package facade.communicators;
 import com.google.gson.Gson;
 import ui.ServerMessageObserver;
 import websocket.commands.UserGameCommand;
+import websocket.messages.ErrorMessage;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
 import java.net.URI;
@@ -15,6 +18,8 @@ public class WebSocketCommunicator
 
     private WebSocket webSocket;
 
+    private UserGameCommand initialCommand;
+
     private final Gson gson = new Gson();
 
     private ServerMessageObserver observer;
@@ -24,14 +29,14 @@ public class WebSocketCommunicator
     }
 
     public void connect(String url, UserGameCommand command) {
-        HttpClient client = HttpClient.newHttpClient();
+        url = url.replaceFirst("^http://", "ws://")
+                .replaceFirst("^https://", "wss://");
 
-        client.newWebSocketBuilder()
-                .buildAsync(URI.create(url), this)
-                .thenAccept(ws -> {
-                    this.webSocket = ws;
-                    send(command);
-                });
+        initialCommand = command;
+
+        HttpClient.newHttpClient()
+                .newWebSocketBuilder()
+                .buildAsync(URI.create(url), this);
     }
 
     public void send(UserGameCommand command) {
@@ -42,6 +47,7 @@ public class WebSocketCommunicator
     public void onOpen(WebSocket webSocket) {
         this.webSocket = webSocket;
         webSocket.request(1);
+        send(initialCommand);
     }
 
     @Override
@@ -50,8 +56,16 @@ public class WebSocketCommunicator
             CharSequence data,
             boolean last) {
 
-        ServerMessage message =
+        ServerMessage basicMessage =
                 gson.fromJson(data.toString(), ServerMessage.class);
+
+        ServerMessage.ServerMessageType type = basicMessage.getServerMessageType();
+
+        ServerMessage message = switch (type) {
+            case LOAD_GAME -> gson.fromJson(data.toString(), LoadGameMessage.class);
+            case NOTIFICATION -> gson.fromJson(data.toString(), NotificationMessage.class);
+            case ERROR -> gson.fromJson(data.toString(), ErrorMessage.class);
+        };
 
         observer.notify(message);
 

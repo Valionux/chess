@@ -2,6 +2,7 @@ package service;
 
 import chess.ChessGame;
 import chess.ChessMove;
+import chess.ChessPiece;
 import chess.InvalidMoveException;
 import dataaccess.AuthDAO;
 import exceptions.DataAccessException;
@@ -110,7 +111,13 @@ public class GameService {
             InvalidMoveException {
         ChessGame game = getGame(authToken, gameID).game();
 
-        if (team != game.getBoard().getPiece(move.getStartPosition()).getTeamColor()) {
+        ChessPiece piece = game.getBoard().getPiece(move.getStartPosition());
+
+        if (piece == null) {
+            throw new InvalidMoveException("This square is empty");
+        }
+
+        if (team != piece.getTeamColor()) {
             throw new InvalidMoveException("You cannot play for your opponent");
         }
 
